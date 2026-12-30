@@ -1,7 +1,7 @@
 # `machine-universe`
 
 A sound-design remix: grains, uneven drums, many LFOs and long effect chains.
-It is standard [`octabam`](../../octabam/README.md) plus four modules, less two.
+It is standard [`octabam`](../../octabam/README.md) plus five modules, less two.
 
 | | |
 |---|---|
@@ -10,6 +10,7 @@ It is standard [`octabam`](../../octabam/README.md) plus four modules, less two.
 | Filters and colour | **SPECTRUM** (Moog ladder, SEM, isolator, vowels, its own envelope and LFO), **CHARACTER**, **MODULATION**, **SHATTER**, and the stock effects |
 | Chains | Stock NEIGHBOR tracks with **[NEIGHBOR LINK](../../../modules/neighbour-link/README.md)** |
 | Rhythm | **SEQ** (Euclidean rhythms, generated melodies), **MORPH** |
+| To a computer | **[USB MIDI TRACKS](../../../modules/usb-midi-tracks/README.md)**: every trig of an audio track as a USB MIDI note, for visuals or a DAW. Set BRAIN > SETTINGS > SEND to NOTES |
 | Left out | CX OSC (not a MACHINES client, so the two conflict) and MACHINE ARP |
 
 ## A chain of 8 to 10 effects
