@@ -7,7 +7,10 @@ and `SRC SETUP` (`'G','R',1`) and granulates any FLEX slot (`1..128`) or live
 lifecycle, AMP/FX chain, parameter locks, scenes, and LFOs. Unsigned FLEX tracks
 also activate `GRANULAR` automatically whenever the assigned or sample-locked
 FLEX slot's filename basename begins `GRAN` (case-insensitive); ordinary FLEX
-samples on unsigned tracks use the stock renderer and page.
+samples on unsigned tracks use the stock renderer and page. In a remix whose
+shared machine limit counts GRANULAR (`Remix.machine_cap`, such as
+`machine-universe`) the file name does nothing: only a track set to `GRANULAR`
+granulates.
 
 ## Controls
 

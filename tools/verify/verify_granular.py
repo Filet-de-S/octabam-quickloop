@@ -134,7 +134,7 @@ def load_runtime(has_machines: bool):
     required = ("gr_render", "gr_render_track", "gr_mix", "gr_resolve_page",
                 "gr_mc_page", "gr_mc_defaults", "gr_page", "gr_state",
                 "gr_slot_cache", "gr_page_descriptor", "gr_page_ready",
-                "gr_hann_table", "gr_inv_weight", "ARENA_BASE")
+                "gr_hann_table", "gr_inv_weight", "gr_signed_only", "ARENA_BASE")
     for symbol in required + (("gr_mc_row",) if has_machines else ()):
         if symbol not in symbols:
             fail(f"{symbol} missing from runtime.elf")
@@ -173,6 +173,9 @@ def load_runtime(has_machines: bool):
     uc.ctl_set_cpu_model(UC_CPU_M68K_CFV4E)
     map_range(uc, base, len(data) + 0x10000)
     uc.mem_write(base, data)
+
+    # A remix whose shared machine limit counts GRANULAR ignores GRAN* names; the engine is checked with them here.
+    uc.mem_write(symbols["gr_signed_only"], bytes(4))
 
     os_bytes = OS_BIN.read_bytes()
     map_range(uc, 0x40000400, len(os_bytes))
@@ -450,6 +453,16 @@ def check_page_descriptor(uc: Uc, symbols: dict[str, int], has_machines: bool) -
         check(f"out-of-range Part index {bad_part} (>= 4) is rejected",
               call(uc, symbols, "gr_resolve_page", FLEX_PAGE, BANK, bad_part, 0) == FLEX_PAGE
               and call_page_hook(uc, symbols, part=bad_part) == FLEX_PAGE)
+
+    # gr_signed_only (Remix.machine_cap counts GRANULAR): a name alone does nothing, the signature still does
+    uc.mem_write(symbols["gr_signed_only"], struct.pack(">I", 1))
+    write_sample(uc, 2, 0, b"folder/GrAnPart4.wav", 2, 80, b"", 2, gen=6, signed=False)
+    by_name = call(uc, symbols, "gr_resolve_page", FLEX_PAGE, BANK, 0, 0)
+    write_sample(uc, 2, 0, b"folder/GrAnPart4.wav", 2, 80, b"", 2, gen=7, signed=True)
+    by_signature = call(uc, symbols, "gr_resolve_page", FLEX_PAGE, BANK, 0, 0)
+    uc.mem_write(symbols["gr_signed_only"], bytes(4))
+    check("under a shared machine limit a GRAN* name keeps the stock FLEX page and a signed track is GRANULAR",
+          by_name == FLEX_PAGE and by_signature == clone)
 
     write_sample(uc, 3, 0, b"OTHER.wav", 2, 80, b"", 2, gen=3, signed=False)
     check("ordinary sample on unsigned FLEX track keeps the stock FLEX page",

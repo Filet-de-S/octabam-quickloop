@@ -82,6 +82,13 @@ class Machine:
         self.stops={self.done}; self.arrival=None;self.writes=[]
         u.hook_add(UC_HOOK_CODE,self.stop)
         u.hook_add(UC_HOOK_MEM_WRITE,lambda u,a,p,n,v,x:self.writes.append((p,n)))
+        # The packed runtime appended to the image is copied out by the boot loader
+        # before the RTOS uses this memory. A long enough tail reaches bank 0's Parts
+        # (0x40170f60), where a booted unit holds a Part, never the tail: clear it.
+        stock_end = 0x40000400+(ROOT/'out/raw/section_3_MAIN_OS.bin').stat().st_size
+        tail_end = 0x40000400+(out/'mainos_bus.bin').stat().st_size
+        parts = max(stock_end, 0x400e21e0+0x8ed80)
+        if tail_end > parts:u.mem_write(parts,bytes(tail_end-parts))
         # A native fresh Part fixture, with UI and all engine tracks on bank 0
         # Part 0. Tests may move either context independently.
         u.mem_write(0x46c82456,(0x400e21e0).to_bytes(4,'big'))

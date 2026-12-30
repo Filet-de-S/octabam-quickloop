@@ -59,13 +59,18 @@ LOCKS = (
 HOLDS = {'trig': 0, 'step': 1}
 # The locks' presence, one key for every manifest that wires them (EVENTS'
 # registration, STORE's client, DRUMMER's HAVE_PAGELOCKS): PAGES, EVENTS and
-# STORE, and any one of the LOCKS clients (a nested tuple reads "any of").
-LOCKS_KEY = ('PAGES', 'EVENTS', 'STORE', tuple(dict.fromkeys(entry[0] for entry in LOCKS)))
+# STORE, any one of the LOCKS clients (a nested tuple reads "any of"), and none
+# of the modules that detour the same stock sites privately (a nested frozenset
+# reads "none of"): beside PLOCKS P2 or SCENES P2 the pages work without locks.
+LOCKS_RIVALS = frozenset(('PLOCKS P2', 'SCENES P2'))
+LOCKS_KEY = ('PAGES', 'EVENTS', 'STORE', tuple(dict.fromkeys(entry[0] for entry in LOCKS)), LOCKS_RIVALS)
 
 
 def key_present(key, modules):
-    """A key's modules in the remix: a string must be, a nested tuple needs one of its."""
-    return all((any(m in modules for m in k) if isinstance(k, tuple) else k in modules)
+    """A key's modules in the remix: a string must be, a nested tuple needs one of its,
+    a nested frozenset none of its."""
+    return all((any(m in modules for m in k) if isinstance(k, tuple)
+                else not any(m in modules for m in k) if isinstance(k, frozenset) else k in modules)
                for k in (key if isinstance(key, tuple) else (key,)))
 
 # The page key's setup opener: movel %sp@(4),%d0 ; moveq #3,%d1

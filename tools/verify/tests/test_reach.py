@@ -531,13 +531,15 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(context.gate_remixes[script],
                          {"chords", "chords-alone", "cxosc-core", "delay-ring-reclaim", "granular-bus",
                           "granular-octabam", "hooks-boot",
-                          "lfo-phase-smooth", "machine-arp", "midi-follow", "midi-follow-events", "octabam",
+                          "lfo-phase-smooth", "machine-arp", "machine-universe", "midi-follow", "midi-follow-events",
+                      "octabam",
                           "octabam-bus", "octabam-verbs", "scales", "scales-quantizer", "seq"})
         rows = reach.classify([script], context)
         self.assertEqual(reach.remixes_reached(rows),
                          ["chords", "chords-alone", "cxosc-core", "delay-ring-reclaim", "granular-bus",
                           "granular-octabam", "hooks-boot",
-                          "lfo-phase-smooth", "machine-arp", "midi-follow", "midi-follow-events", "octabam",
+                          "lfo-phase-smooth", "machine-arp", "machine-universe", "midi-follow", "midi-follow-events",
+                      "octabam",
                           "octabam-bus", "octabam-verbs", "scales", "scales-quantizer", "seq"])
 
     def test_remixes_reached(self):

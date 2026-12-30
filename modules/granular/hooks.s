@@ -9,7 +9,9 @@
 
         .text
         .align  4
-        .global gr_page, gr_pool_read, gr_render
+        .global gr_page, gr_pool_read, gr_render, gr_signed_only
+
+gr_signed_only: .long GR_SIGNED_ONLY    | 1: a GRAN* name does not make an unsigned FLEX track GRANULAR
 
 | Fast-path FLEX renderer entry (0x400d6438): gr_render(track, ping, start, end).
 | Unlatched non-START calls tail-jump straight to stock (or the next FLEX

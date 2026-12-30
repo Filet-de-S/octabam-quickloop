@@ -86,12 +86,37 @@ def present(modules):
     return on
 
 
+def cap_of(remix):
+    """The remix's shared limit (schema.py Remix.machine_cap): (tracks a Part, client keys), or None."""
+    return getattr(remix, "machine_cap", None)
+
+
+# HOOKS guards paste and undo only in a remix with one of these (modules/hooks PASTE_GUARD_ON).
+CAP_NEEDS = ("OCTA303", "WAVE CF", "SAWWW")
+
+
+def cap_clients(remix, on):
+    """The clients of `on` the remix's shared limit counts; refuses a limit the image could not keep."""
+    cap = cap_of(remix)
+    if cap is None:
+        return ()
+    lost = [k for k in cap[1] if k not in {c[0] for c in on}]
+    if lost:
+        raise ValueError(f"remix {remix.name!r}: machine_cap counts {lost}, no MACHINES client in the remix")
+    if not {c[0] for c in on} & set(CAP_NEEDS):
+        raise ValueError(f"remix {remix.name!r}: machine_cap needs one of {CAP_NEEDS} in the remix: without one "
+                         f"HOOKS has no paste guard and a paste would pass the limit")
+    return tuple(c for c in on if c[0] in cap[1])
+
+
 def machines_inc(modules, remix=None):
-    """remix.inc for machines.s: the clients' tables, each client's row word, and mc_pb_table."""
+    """remix.inc for machines.s: the clients' tables, each client's row word, mc_pb_table, and the
+    remix's shared limit (MC_CAP 0: none, and machines.s assembles nothing for it)."""
     on = present(modules)
     n = len(on)
+    capped = cap_clients(remix, on)
     hook = lambda c, h: f"{c[1]}_mc_{h}" if h in c[6] else "0"            # noqa: E731
-    out = [f".set MC_END, {5 + n}", "        .balign 4",
+    out = [f".set MC_END, {5 + n}", f".set MC_CAP, {cap_of(remix)[0] if capped else 0}", "        .balign 4",
            "        .global mc_count, mc_sigs, mc_defaults, mc_flags, mc_limits, mc_pages, mc_ticks, mc_keeps, mc_signs",
            "        .global mc_admits, mc_changes",
            "        .global mc_src_names, mc_pb_table"]
@@ -120,6 +145,10 @@ def machines_inc(modules, remix=None):
     out += [f"        .long mc_name_{i}" for i in range(n)]
     for i, c in enumerate(on):
         out += [f"        .global {c[1]}_mc_row", f"{c[1]}_mc_row: .long {5 + i}"]
+    if capped:
+        out.append("mc_cap_sigs:")
+        out += [f"        .long 0x{int.from_bytes(c[2] + bytes(1), 'big'):08x}" for c in capped]
+        out.append("        .long 0")
     for i, c in enumerate(on):
         out.append(f'mc_name_{i}: .asciz "{c[3]}"')
     out.append("        .balign 2")

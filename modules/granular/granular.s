@@ -2585,6 +2585,8 @@ gr_resolve_page:
 	mvz.b (%a1,%a0.l),%d0
 	cmp.l #135,%d0
 	jhi .L465
+	tst.l gr_signed_only
+	jne .L465
 	move.l %d0,-(%sp)
 	move.l %d1,8(%sp)
 	jsr (gr_name_matches.part.0)
@@ -2608,7 +2610,7 @@ gr_render_track:
 	clr.l -20(%fp)
 	clr.l -16(%fp)
 	cmp.l %d1,%d0
-	jcs .L588
+	jcs .L591
 	move.l %d1,%d2
 	move.l %d1,%a0
 	add.l #1175473420,%a0
@@ -2622,15 +2624,15 @@ gr_render_track:
 	move.l %d2,-84(%fp)
 	moveq #16,%d2
 	cmp.l 20(%fp),%d2
-	jeq .L597
+	jeq .L600
 .L480:
 	lea gr_state,%a3
 	move.l %a3,-92(%fp)
 	tst.l (%a3,%a1.l)
-	jne .L598
-.L588:
+	jne .L601
+.L591:
 	move.l 20(%fp),-(%sp)
-.L589:
+.L592:
 	move.l 16(%fp),-(%sp)
 	move.l 12(%fp),-(%sp)
 	move.l %d1,-(%sp)
@@ -2640,7 +2642,7 @@ gr_render_track:
 	movem.l -124(%fp),#3084
 	unlk %fp
 	rts
-.L597:
+.L600:
 	btst #4,%d0
 	jeq .L480
 	mvz.w #168,%d3
@@ -2716,6 +2718,8 @@ gr_render_track:
 	move.l %d0,-64(%fp)
 	tst.l %d0
 	jne .L484
+	tst.l gr_signed_only
+	jne .L481
 	move.l -96(%fp),-(%sp)
 	jsr (gr_name_matches.part.0)
 	addq.l #4,%sp
@@ -2882,7 +2886,7 @@ gr_render_track:
 	move.l -60(%fp),%a2
 	and.l -2147483424,%d0
 	tst.w (%a2)
-	jlt .L599
+	jlt .L602
 .L502:
 	mvz.w -2147477464,%d3
 	move.l -52(%fp),%a3
@@ -2947,7 +2951,7 @@ gr_render_track:
 	move.l -92(%fp),%a2
 	clr.l 4(%a3)
 	tst.l (%a2,%a1.l)
-	jeq .L588
+	jeq .L591
 .L532:
 	move.l -92(%fp),%a2
 	add.l %a1,%a2
@@ -2955,7 +2959,7 @@ gr_render_track:
 	moveq #127,%d2
 	move.l 4(%a2),%d0
 	cmp.l %d0,%d2
-	jcs .L600
+	jcs .L603
 .L524:
 	move.w (%a0),-68(%fp)
 	move.w 2(%a0),%a3
@@ -2992,7 +2996,7 @@ gr_render_track:
 	move.w %d3,8(%a0)
 	move.w %d3,10(%a0)
 	tst.l %d0
-	jeq .L601
+	jeq .L604
 .L527:
 	move.l %a1,%d0
 	add.l #gr_state+184,%d0
@@ -3059,7 +3063,7 @@ gr_render_track:
 	move.l -100(%fp),%d0
 	unlk %fp
 	rts
-.L598:
+.L601:
 	add.l %a1,%a3
 	move.l 4(%a3),%d2
 	move.l %a3,-96(%fp)
@@ -3257,9 +3261,9 @@ gr_render_track:
 	clr.l 92(%a1)
 	clr.l 116(%a1)
 	clr.l 140(%a1)
-.L603:
+.L606:
 	move.l 20(%fp),-(%sp)
-	jra .L589
+	jra .L592
 .L481:
 	lea gr_state,%a0
 	clr.l (%a0,%a1.l)
@@ -3275,7 +3279,7 @@ gr_render_track:
 	jsr 1073758216
 	lea (16,%sp),%sp
 	jra .L477
-.L600:
+.L603:
 	move.l %d0,-(%sp)
 	move.l -84(%fp),-(%sp)
 	move.l %d1,-104(%fp)
@@ -3287,7 +3291,7 @@ gr_render_track:
 	move.l -100(%fp),%a0
 	move.l -108(%fp),%a1
 	tst.l %d0
-	jeq .L602
+	jeq .L605
 	move.l -32(%fp),%a2
 	tst.b (%a2)
 	jeq .L524
@@ -3336,11 +3340,11 @@ gr_render_track:
 	move.w %d3,10(%a0)
 	tst.l %d0
 	jne .L527
-.L601:
+.L604:
 	moveq #2,%d3
 	move.b %d3,24(%a0)
 	jra .L527
-.L599:
+.L602:
 	move.l -72(%fp),%a3
 	add.l #-2147464704,%a3
 	move.l (%a3),-76(%fp)
@@ -3394,7 +3398,7 @@ gr_render_track:
 	divu.l %d3,%d0
 	add.l -60(%fp),%d0
 	jra .L499
-.L602:
+.L605:
 	move.l -92(%fp),%a0
 	clr.l 68(%a2)
 	clr.l 92(%a2)
@@ -3402,13 +3406,13 @@ gr_render_track:
 	clr.l 116(%a2)
 	clr.l 140(%a2)
 	move.l 20(%fp),-(%sp)
-	jra .L589
+	jra .L592
 .L486:
 	move.l -92(%fp),%a2
 	tst.l (%a2,%a1.l)
 	jne .L505
 	move.l 20(%fp),-(%sp)
-	jra .L589
+	jra .L592
 .L511:
 	mvz.w #255,%d0
 	jra .L513
@@ -3437,10 +3441,10 @@ gr_render_track:
 	and.l -2147483424,%d0
 	tst.w (%a2)
 	jge .L502
-	jra .L599
+	jra .L602
 .L533:
 	move.l -64(%fp),-48(%fp)
-.L587:
+.L590:
 	clr.l -60(%fp)
 	jra .L487
 .L503:
@@ -3499,8 +3503,8 @@ gr_render_track:
 	move.l -64(%fp),%a3
 	move.l %a3,-48(%fp)
 	cmp.l %a3,%d0
-	jcc .L587
-.L590:
+	jcc .L590
+.L593:
 	move.l %d0,-48(%fp)
 	clr.l -60(%fp)
 	jra .L487
@@ -3521,7 +3525,7 @@ gr_render_track:
 	move.l -64(%fp),%d2
 	move.l %d2,-48(%fp)
 	cmp.l %d2,%d0
-	jcs .L590
+	jcs .L593
 	clr.l -60(%fp)
 	jra .L487
 .L535:
@@ -3545,7 +3549,7 @@ gr_render_track:
 	move.l %d0,200(%a2)
 .L521:
 	tst.l %a0
-	jeq .L588
+	jeq .L591
 	move.l -92(%fp),%a2
 	add.l %a1,%a2
 	move.l %a2,-96(%fp)
@@ -3553,7 +3557,7 @@ gr_render_track:
 	move.l 4(%a2),%d0
 	cmp.l %d0,%d2
 	jcc .L524
-	jra .L600
+	jra .L603
 .L517:
 	pea -4(%fp)
 	move.l -88(%fp),-(%sp)
@@ -3577,7 +3581,7 @@ gr_render_track:
 	clr.l 92(%a1)
 	clr.l 116(%a1)
 	clr.l 140(%a1)
-	jra .L603
+	jra .L606
 .L522:
 	cmp.l -68(%fp),%d0
 	jeq .L521
@@ -3588,7 +3592,7 @@ gr_render_track:
 	clr.l 92(%a1)
 	clr.l 116(%a1)
 	clr.l 140(%a1)
-	jra .L603
+	jra .L606
 	.size	gr_render_track, .-gr_render_track
 	.section	.rodata
 	.type	setup_names.0, @object

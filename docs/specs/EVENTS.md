@@ -56,7 +56,8 @@ CLIENTS = {
 Each entry is `(module key, callback prefix, handled events)`; a module key may be a
 tuple of keys, present when all of them are, and a tuple nested in it is present
 when any one of its keys is (PAGES' `LOCKS_KEY`: PAGES, EVENTS, STORE and one of
-the clients in PAGES' `LOCKS`). A client may
+the clients in PAGES' `LOCKS`), and a frozenset nested in it when none of its keys
+is (`LOCKS_RIVALS`: PLOCKS P2 and SCENES P2). A client may
 register in several families. Prefixes must yield unique callback symbols;
 invalid events, duplicate clients within a family, duplicate callbacks and
 invalid assembler names fail at build time, even for absent clients.

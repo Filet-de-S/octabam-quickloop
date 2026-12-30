@@ -79,6 +79,15 @@ backslash, a base other than FLEX, hooks without `page`, or a limit outside 0..7
   rest, gives them the base's defaults, and they play as the base. Copy and
   paste keep no limit of MACHINES's: a client that needs one there answers
   HOOKS' paste guard itself, with its `admit` hook.
+- **A remix's shared limit.** `Remix.machine_cap = (tracks, client keys)`
+  (`tools/remix/schema.py`) counts the clients it names together, on top of
+  each client's own `limit`. A pick past it behaves as past `limit`; a paste
+  and an undo are refused through HOOKS' admit table (`mc_cap_admit`), so the
+  remix needs OCTA303, WAVE CF or SAWWW, which turn the paste guard on; a
+  loaded Part keeps the first counted tracks in track order and the rest play
+  as FLEX. When it counts GRANULAR, a sample named `GRAN*` no longer turns an
+  unsigned FLEX track into GRANULAR: such a track has no signature to count.
+  A remix without the field gets none of this code.
 - **Admit.** A client with an `admit` hook is asked before a track of
   another machine becomes it, after the limit. A refusal shows the hook's
   message and changes nothing: the track keeps its machine and both copies

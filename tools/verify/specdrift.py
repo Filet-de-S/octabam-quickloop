@@ -81,6 +81,7 @@ def check():
     def name(k):                             # "A + B + C"; a nested tuple "(X or Y)", one alone "X"
         if not isinstance(k, tuple):
             return k
+        k = [m for m in k if not isinstance(m, frozenset)]   # "none of": in the text, not the table
         return " + ".join(name(m) if not isinstance(m, tuple) else
                           (m[0] if len(m) == 1 else "(" + " or ".join(m) + ")") for m in k)
     want = {(name(k), p): set(ev) for k, p, ev in st["CLIENTS"]}

@@ -8,7 +8,7 @@ This measures emulator instructions, not hardware cycles or deadlines.
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import json
 import math
@@ -143,6 +143,7 @@ CASES = {
              tracks=((0, False), (1, False), (4, False), (5, False))),
         Case("four-tracks", tracks=((0, True), (1, True), (4, True), (5, True)),
              frame_profile=True),
+        Case("gran-name", STOCK_DEFAULTS),
         Case("bus-sends", frames=4000, tracks=((0, True), (4, True)), effect_load=True),
         Case("effects-stock", frames=4000, tracks=((0, True), (4, True)), effect_load=True),
         Case("effects", frames=4000, tracks=((0, True), (4, True)), effect_load=True),
@@ -754,6 +755,11 @@ def validate(case: Case, result: dict, prior: dict[str, dict]) -> dict:
                 diff_sq > 0.05 * sig_sq and 0.25 * sig_sq <= sig_r_sq <= 4.0 * sig_sq,
                 f"lr_diff_ratio={diff_sq / max(sig_sq, 1):.4f}, r_l_energy={sig_r_sq / max(sig_sq, 1):.4f}")
         metrics["stereo_lr_diff_ratio"] = round(diff_sq / max(sig_sq, 1), 5)
+    elif case.name == "gran-name":
+        metrics["pitch_hz"] = [tone(result, 300, channel=0), tone(result, 450, channel=1)]
+        active = struct.unpack_from(">I", result["state"], 0)[0]
+        require("gran-name: under the shared machine limit a GRAN* sample on an unsigned track plays as stock FLEX",
+                active == 0, f"active={active}")
     elif case.name == "machine-signed":
         metrics["pitch_hz"] = [tone(result, 330, channel=0),
                                tone(result, 495, channel=1)]
@@ -995,6 +1001,22 @@ def main() -> int:
     if "GRANULAR" not in selected.modules:
         print(f"  [N/A] {args.remix} carries no GRANULAR")
         return 0
+    # A remix whose shared machine limit counts GRANULAR (schema.py Remix.machine_cap) plays only signed tracks:
+    # each fixture is signed there, and those it cannot hold (more tracks than the limit) or has no use for
+    # (activation by name, FLEX's own TSTR on a named sample) are left out.
+    cap = selected.machine_cap if selected.machine_cap and "GRANULAR" in selected.machine_cap[1] else None
+    cases = dict(CASES)
+    if cap:
+        cases = {name: replace(case, signed=name != "gran-name" and any(g for _t, g in case.tracks))
+                 for name, case in CASES.items()
+                 if sum(g for _t, g in case.tracks) <= cap[0] and name not in ("sample-locks", "tstr-off", "tstr-norm")}
+        print(f"  [INFO] {args.remix} holds {cap[0]} machines a Part: every granular fixture is signed; left out: "
+              f"{', '.join(n for n in CASES if n not in cases)}", flush=True)
+    else:
+        del cases["gran-name"]
+    lost = [name for name in args.case or () if name not in cases]
+    if lost:
+        raise RuntimeError(f"{', '.join(lost)}: not for {args.remix} (its shared machine limit: {cap})")
     if not EMU.is_file() or not args.image.is_file():
         raise RuntimeError("build the image and port: make bus REMIX=granular; make emu-cf")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -1046,7 +1068,7 @@ def main() -> int:
             include(references[name])
         names.append(name)
 
-    requested = args.case or [name for name in CASES
+    requested = args.case or [name for name in cases
                              if name != "four-dense"
                              and (name != "three-dense" or args.remix == "granular")
                              and (name != "bus-sends" or bus)
@@ -1058,7 +1080,7 @@ def main() -> int:
     for name in requested:
         include(name)
     for name in names:
-        case = CASES[name]
+        case = cases[name]
         directory = work / name
         directory.mkdir()
         samples = build_case_samples(directory, case)

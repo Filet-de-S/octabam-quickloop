@@ -1130,6 +1130,7 @@ def main():
              "microtuning": (),   # MICROTUNING: ColdFire, no DSP words, on the 14 stock effects
              "locks-neighbor-link": (),   # ColdFire only, with all stock effects
              "granular": (), "granular-octabam": (),   # GRANULAR keeps every stock effect; no region harvest
+             "machine-universe": (),   # community machine-universe: octabam's menus, so every stock effect stays; its additions harvest nothing
              # the twelve io remixes: the IN module's RX inject is placed in SPATIALIZER's words
              **{f"usb-io-{o}-{i}": ("SPATIALIZER",) for o in ("tracks", "tracks-main-cue", "main-cue", "main") for i in ("ab", "cd", "abcd")},
              "usb-midi-tracks-hw": ("SPATIALIZER",), "usb-midi-tracks-hw-off": ("SPATIALIZER",),   # unit-test images: SPATIALIZER's DSP words go to LOAD METER

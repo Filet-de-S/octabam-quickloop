@@ -34,6 +34,15 @@
         bcc     \out
         .endm
 
+| mc_commit(part, track, row), behind the remix's shared limit when it has one.
+        .macro  MC_COMMIT
+        .if     MC_CAP
+        jsr     mc_cap_commit
+        .else
+        jsr     mc_commit
+        .endif
+        .endm
+
 | d0 = a stored machine type, a0 = its byte in the Part -> d0 = the row.
 | Keeps every register but d0.
 mc_row_type:
@@ -236,7 +245,7 @@ mc_main_commit:
         move.l  %d4,-(%sp)
         move.l  %d1,-(%sp)
         move.l  %a0,-(%sp)
-        jsr     mc_commit
+        MC_COMMIT
         lea     12(%sp),%sp
         move.l  %d0,%d4
         movem.l (%sp),%d0-%d1/%a0-%a1
@@ -265,7 +274,7 @@ mc_src_common:
         move.l  %d1,-(%sp)
         move.l  %d2,-(%sp)
         move.l  %a0,-(%sp)
-        jsr     mc_commit
+        MC_COMMIT
         lea     12(%sp),%sp
         move.l  %d0,%d1
         movem.l (%sp),%d0/%a0-%a1
@@ -274,6 +283,11 @@ mc_src_common:
 
 | 0x40002318, the Part validator (machines.c mc_validate), and stock's.
 mc_validate_entry:
+        .if     MC_CAP
+        move.l  4(%sp),-(%sp)
+        bsr.w   mc_cap_trim
+        addq.l  #4,%sp
+        .endif
         jmp     mc_validate
 mc_stock_validate:
         lea     -96(%sp),%sp
@@ -360,4 +374,151 @@ mc_setup_key:
         move.l  8(%sp),%d0
         move.l  (SRC_FOCUS).l,%d1
         jmp     (0x4003d1cc).l
+
+        .if     MC_CAP
+| The remix's shared limit (tools/remix/schema.py Remix.machine_cap): at most
+| MC_CAP tracks of a Part, counted over every client it names. mc_cap_sigs
+| (remix.inc) is those clients' signatures as mc_sigs spells them, then 0.
+| Nothing here is assembled for a remix without one.
+        .global mc_cap_admit
+        .set    CAP_MACH, 0x22              | Part + track: the machine byte (FLEX 1)
+        .set    CAP_SIG, 0x3c               | Part + 30 * track: the signature's place
+        .set    CAP_KNOBS1, 0x30            | ... + 30 * track: FLEX's PLAYBACK bytes, page 1
+        .set    CAP_KNOBS2, 0x1e0           | ... and page 2
+        .set    CAP_DEFAULTS, 0x400d320c    | FLEX's twelve defaults (ot_stock.h FLEX_DEFAULTS)
+        .set    CAP_NOTIFY, 0x4005a2b8      | the popup (message, time)
+
+| a1 = a signature's place (any alignment) -> d0 = 0 unless a counted client's;
+| tst.l done. Keeps every other register.
+mc_cap_kind:
+        lea     -8(%sp),%sp
+        movem.l %d1/%a0,(%sp)
+        moveq   #0,%d1
+        move.b  (%a1),%d1
+        lsl.l   #8,%d1
+        move.b  1(%a1),%d1
+        lsl.l   #8,%d1
+        move.b  2(%a1),%d1
+        lsl.l   #8,%d1
+        lea     mc_cap_sigs,%a0
+1:      move.l  (%a0)+,%d0
+        beq.s   2f
+        cmp.l   %d1,%d0
+        bne.s   1b
+2:      movem.l (%sp),%d1/%a0
+        lea     8(%sp),%sp
+        tst.l   %d0
+        rts
+
+| HOOKS' admit ABI, asked at a paste, an undo and a commit: a0 = Part', d0 =
+| the track, a1 = its signature's place -> d0 = 0, or MACHINE LIMIT when the
+| Part's other tracks hold MC_CAP counted machines; tst.l done. Keeps every
+| other register.
+mc_cap_admit:
+        lea     -20(%sp),%sp
+        movem.l %d1-%d3/%a0-%a1,(%sp)
+        move.l  %d0,%d2
+        bsr.s   mc_cap_kind
+        beq.s   4f                          | not a counted machine: admitted
+        moveq   #0,%d1                      | each track
+        moveq   #0,%d3                      | the others' count
+1:      cmp.l   %d1,%d2
+        beq.s   2f
+        moveq   #0,%d0
+        move.b  CAP_MACH(%a0,%d1.l),%d0
+        subq.l  #1,%d0
+        bne.s   2f                          | not FLEX: no signature
+        moveq   #30,%d0
+        muls.l  %d1,%d0
+        lea     CAP_SIG(%a0,%d0.l),%a1
+        bsr.s   mc_cap_kind
+        beq.s   2f
+        addq.l  #1,%d3
+2:      addq.l  #1,%d1
+        moveq   #8,%d0
+        cmp.l   %d0,%d1
+        bne.s   1b
+        moveq   #0,%d0
+        moveq   #MC_CAP,%d1
+        cmp.l   %d1,%d3
+        bcs.s   4f                          | room for one more
+        move.l  #mc_cap_msg,%d0
+4:      movem.l (%sp),%d1-%d3/%a0-%a1
+        lea     20(%sp),%sp
+        tst.l   %d0
+        rts
+
+| mc_commit(part, track, row) with the shared limit asked first: past it the
+| toast, and FLEX is stored unsigned, as past a client's own limit. The same
+| client again on its own track is not asked.
+mc_cap_commit:
+        move.l  12(%sp),%d0
+        mc_if_client %d0, 1f
+        move.l  8(%sp),-(%sp)
+        move.l  8(%sp),-(%sp)
+        jsr     mc_client
+        addq.l  #8,%sp
+        addq.l  #ROW0,%d0
+        cmp.l   12(%sp),%d0
+        beq.s   1f
+        move.l  12(%sp),%d0
+        lea     mc_sigs-4*ROW0,%a1
+        lea     (%a1,%d0.l*4),%a1
+        movea.l 4(%sp),%a0
+        move.l  8(%sp),%d0
+        bsr.w   mc_cap_admit
+        beq.s   1f
+        pea     0x30.w
+        move.l  %d0,-(%sp)
+        jsr     (CAP_NOTIFY).l
+        addq.l  #8,%sp
+        moveq   #1,%d0                      | FLEX
+        move.l  %d0,12(%sp)
+1:      jmp     mc_commit
+
+| mc_cap_trim(part), before the validator: a Part with more counted machines
+| than MC_CAP keeps the first in track order; the rest are unsigned with
+| FLEX's defaults and play as FLEX (mc_validate's rule for a client's limit).
+mc_cap_trim:
+        lea     -20(%sp),%sp
+        movem.l %d2-%d4/%a2-%a3,(%sp)
+        movea.l 24(%sp),%a2
+        moveq   #0,%d2                      | each track
+        moveq   #0,%d3                      | the counted machines so far
+        moveq   #0,%d4                      | 30 * track
+1:      moveq   #0,%d0
+        move.b  CAP_MACH(%a2,%d2.l),%d0
+        subq.l  #1,%d0
+        bne.s   3f
+        lea     (%a2,%d4.l),%a3
+        lea     CAP_SIG(%a3),%a1
+        bsr.w   mc_cap_kind
+        beq.s   3f
+        addq.l  #1,%d3
+        moveq   #MC_CAP,%d0
+        cmp.l   %d3,%d0
+        bcc.s   3f                          | within the limit
+        clr.b   (%a1)+
+        clr.b   (%a1)+
+        clr.b   (%a1)
+        lea     (CAP_DEFAULTS).l,%a0
+        lea     CAP_KNOBS1(%a3),%a1
+        moveq   #6,%d0
+2:      move.b  6(%a0),CAP_KNOBS2-CAP_KNOBS1(%a1)
+        move.b  (%a0)+,(%a1)+
+        subq.l  #1,%d0
+        bne.s   2b
+3:      moveq   #30,%d0
+        add.l   %d0,%d4
+        addq.l  #1,%d2
+        moveq   #8,%d0
+        cmp.l   %d0,%d2
+        bne.s   1b
+        movem.l (%sp),%d2-%d4/%a2-%a3
+        lea     20(%sp),%sp
+        rts
+
+mc_cap_msg:
+        .asciz  "MACHINE LIMIT"
+        .endif
         .balign 2

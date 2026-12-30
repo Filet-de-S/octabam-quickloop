@@ -110,8 +110,11 @@ the key `LOCKS_KEY`). `LOCKS_KEY` is built from `LOCKS` in PAGES' manifest
 (PAGES, EVENTS, STORE and any one of the LOCKS clients); EVENTS' and
 STORE's registrations and DRUMMER's `HAVE_PAGELOCKS` read it, so a client
 added to `LOCKS` alone is wired everywhere. PLOCKS P2 and SCENES P2 detour
-the same stock sites privately, so they do not share a remix with PAGES'
-locks until they register on those boundaries.
+the same stock sites privately, so PAGES' locks stay out of a remix that has
+either (`LOCKS_RIVALS`, a nested frozenset in `LOCKS_KEY`: none of its keys
+may be present) until they register on those boundaries. The pages then work
+as they do without EVENTS: DRUMMER's KIT BALANCE opens and is saved in the
+Part, and takes no step or scene locks.
 
 ## Detours
 

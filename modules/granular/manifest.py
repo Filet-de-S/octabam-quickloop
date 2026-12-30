@@ -9,6 +9,13 @@ _ARENA = (("ARENA_BASE", 0x40A955E0),)
 _HOOKS_MANIFEST = pathlib.Path(__file__).resolve().parents[1] / "hooks" / "manifest.py"
 
 
+def signed_only(remix):
+    """True when the remix's shared machine limit counts GRANULAR: a track played by its sample's GRAN* name
+    carries no signature, so nothing could count it, and the name does nothing there."""
+    cap = getattr(remix, "machine_cap", None)
+    return bool(cap) and "GRANULAR" in cap[1]
+
+
 def granular_inc(modules, remix=None):
     """remix.inc for hooks.s: HOOKS's FLEX renderer / PLAYBACK page chains, and every other machine's
     signature in this remix, so GRANULAR never claims a signed machine track whose sample begins GRAN*."""
@@ -16,7 +23,8 @@ def granular_inc(modules, remix=None):
     keys = set(modules) if modules is not None else set()
     sigs = [s for s in runpy.run_path(str(_HOOKS_MANIFEST))["all_machine_sigs"](keys) if s != SIGNATURE]
     out = [hooks_flags.inc("GRANULAR", keys).rstrip("\n"),
-           f".set GR_GUARD, {int(bool(sigs))}"]
+           f".set GR_GUARD, {int(bool(sigs))}",
+           f".set GR_SIGNED_ONLY, {int(signed_only(remix))}"]
     if sigs:
         out.append(".macro gr_machine_sigs")
         out += [f"    .long 0x{int.from_bytes(sig + bytes(1), 'big'):08x}" for sig in sigs]
