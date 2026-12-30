@@ -29,8 +29,9 @@ CLIENTS = {
 
 def present(key, modules):
     """A registration's module key in the remix: a tuple needs each of its keys, a
-    tuple nested in it any one of its (pages/manifest.py LOCKS_KEY)."""
-    return all((any(m in modules for m in k) if isinstance(k, tuple) else k in modules)
+    tuple nested in it any one of its, a frozenset none of its (pages/manifest.py LOCKS_KEY)."""
+    return all((any(m in modules for m in k) if isinstance(k, tuple)
+                else not any(m in modules for m in k) if isinstance(k, frozenset) else k in modules)
                for k in (key if isinstance(key, tuple) else (key,)))
 
 

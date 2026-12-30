@@ -169,7 +169,8 @@ KIT BALANCE is saved in the Part: each Part has its own mix, and a Part
 change brings it. The track's own trigs always play.
 
 **Locks on steps and scenes.** KIT BALANCE takes parameter locks, as a
-stock page does (PAGES' locks; the remix needs EVENTS):
+stock page does (PAGES' locks; the remix needs EVENTS and neither PLOCKS P2
+nor SCENES P2, beside which KIT BALANCE works without locks):
 
 - **On a step.** GRID RECORDING on, place a trig (TRIG, or FUNC + TRIG for
   a trigless one), hold it and turn A-F: that step locks the zone. The
