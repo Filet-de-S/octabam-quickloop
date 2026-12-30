@@ -1,2 +1,3 @@
 - **PAGES:** its locks stay out of a remix that has PLOCKS P2 or SCENES P2, which hold the same stock sites, so DRUMMER can sit beside them; KIT BALANCE then takes no step or scene locks.
-- **machine-universe:** a community remix for sound design: octabam with GRANULAR, DRUMMER, NEIGHBOR LINK and USB MIDI TRACKS, without CX OSC and MACHINE ARP.
+- **machine-universe:** a community remix for sound design: octabam with GRANULAR, DRUMMER, NEIGHBOR LINK and USB MIDI TRACKS, without CX OSC and MACHINE ARP. A Part holds at most two of GRANULAR, OCTA303 and WAVE together (`MACHINE LIMIT`), and a `GRAN*` sample name does not start GRANULAR there.
+- **Remixes:** `machine_cap` gives a remix one shared limit over several MACHINES clients.

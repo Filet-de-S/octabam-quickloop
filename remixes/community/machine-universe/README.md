@@ -33,9 +33,17 @@ it replaces their trigs, and turning it off does not bring them back.
 - DRUMMER's KIT BALANCE page takes no step or scene locks here: PLOCKS P2 and
   SCENES P2 hold the same stock sites. LIVE and CONFIG are stock pages and lock
   as usual.
+- A Part holds at most two synth machines: GRANULAR, OCTA303 and WAVE counted
+  together, so two GRANULAR, or one GRANULAR and one OCTA303, and so on. A third
+  pick shows `MACHINE LIMIT` and leaves the track on FLEX; a paste or an undo
+  that would make a third is refused. A Part saved elsewhere with more keeps the
+  first two in track order, and the rest load as plain FLEX: save it under a
+  new name if you want the original back. DRUMMER is not counted.
+- Because of that limit a sample whose name begins `GRAN` does not turn a FLEX
+  track into GRANULAR here, as it does in other remixes. Choose GRANULAR from
+  the machine list.
 - GRANULAR at full density costs about 18 % of the ColdFire frame a track
-  (its README, measured in the emulator on a smaller remix). Start with one or
-  two GRANULAR tracks.
+  (its README, measured in the emulator on a smaller remix).
 - Only so many of SPECTRUM, CHARACTER, MODULATION, SHATTER and the
   side-chain compressor are loaded at once; they share four places.
 

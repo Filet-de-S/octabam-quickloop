@@ -375,6 +375,10 @@ static int gr_scan_gran_name(uint32_t slot)
     return 1;
 }
 
+/* hooks.s, from the remix: 1 when the remix's shared machine limit counts GRANULAR (Remix.machine_cap).
+ * Only signed tracks can be counted, so a GRAN* name then plays as stock FLEX. */
+extern const uint32_t gr_signed_only;
+
 static int gr_name_matches(uint32_t slot)
 {
     volatile uint32_t *record;
@@ -384,7 +388,7 @@ static int gr_name_matches(uint32_t slot)
     uint32_t cached;
     int match;
 
-    if (slot >= TOTAL_SLOTS)
+    if (slot >= TOTAL_SLOTS || gr_signed_only)
         return 0;
     record = (volatile uint32_t *)(POOL_STATE + slot * POOL_STATE_STRIDE);
     gen = record[5];

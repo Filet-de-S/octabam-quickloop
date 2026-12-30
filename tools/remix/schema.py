@@ -2411,8 +2411,21 @@ class Remix:
     # Param's name, or the name the mode's view gives it. It replaces that
     # default in this image's descriptor or MODE DEFAULTS table.
     defaults: Mapping = field(default_factory=dict, hash=False)
+    # A SHARED LIMIT ON ADDED MACHINES: (tracks, MACHINES client keys). A Part holds at most that many
+    # tracks counted over all the clients named, on top of each client's own limit. The machine list, SRC
+    # SETUP, a paste and an undo refuse one more (MACHINE LIMIT); a loaded Part keeps the first in track
+    # order and the rest play as FLEX (docs/specs/MACHINES.md). None: no shared limit, no code.
+    machine_cap: tuple[int, tuple[str, ...]] | None = None
 
     def __post_init__(self):
+        if self.machine_cap is not None:
+            _n, _keys = self.machine_cap
+            if not 1 <= _n <= 7 or not _keys:
+                raise ValueError(f"remix {self.name!r}: machine_cap={self.machine_cap!r}; it is 1..7 tracks "
+                                 f"and at least one MACHINES client")
+            _lost = [k for k in ("MACHINES", *_keys) if k not in self.modules]
+            if _lost:
+                raise ValueError(f"remix {self.name!r}: machine_cap needs {_lost}, not in the remix")
         if self.proof is not None and not self.evidence:
             object.__setattr__(self, "evidence", (from_proof(self.proof, self.proof_note, getattr(self, "author", "")),))
         if self.image_name and not re.fullmatch(r"[A-Z0-9 ._-]{1,12}", self.image_name):

@@ -723,6 +723,8 @@ def hooks_inc(modules, remix=None):
     out += [".macro hk_admit_table"]
     if admit_part(modules):
         out += [f"    .long {sym}" for _key, sym in admits(modules)]
+        if getattr(remix, "machine_cap", None):         # the remix's shared limit (modules/machines machines.s)
+            out += ["    .long mc_cap_admit"]
     out += [".endm"]
     # the head's type routine answers every machine's row (machine_rows' box, machine_ui's double-tap);
     # beside MACHINES, each client without a pool of its own asks its own type routine for <prefix>_mc_row

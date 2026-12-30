@@ -573,6 +573,160 @@ def unicorn(clients):
           f"MACHINES; TA and TB (no admit hook) are not in it ({adm})")
 
 
+def shared_limit():
+    """A remix's shared limit (schema.py Remix.machine_cap): TA and TB counted together at two a Part, TD not."""
+    from types import SimpleNamespace
+    from unicorn import m68k_const as mc
+    clients = (TEST_CLIENTS[0], TEST_CLIENTS[1], TEST_CLIENTS[3])
+    remix = SimpleNamespace(name="cap", machine_cap=(2, ("TA", "TB")))
+    inc = DECL["machines_inc"]
+    env = inc.__globals__
+    saved = env["CLIENTS"], env["CAP_NEEDS"]
+    env["CLIENTS"], env["CAP_NEEDS"] = clients, ("TA",)
+    try:
+        with tempfile.TemporaryDirectory(prefix="octabam-machines-cap-") as td:
+            work = Path(td)
+            (work / "client.s").write_text(TEST_UNIT)
+            client = schema.Linked("testclient", str(work / "client.s"), dram=True)
+            unit = dataclasses.replace(UNIT, include=lambda modules, _remix=None: inc(modules, remix))
+            segs, sym = vh._link_units(work, {c[0] for c in clients}, [("MACHINES", unit), ("TEST", client)])
+            validator = asm(work, "validator", VALIDATOR)
+            notify = asm(work, "notify", f"addq.l #1,(0x{TOASTS:08x}).l\nmove.l 4(%sp),%d0\n"
+                                         f"move.l %d0,(0x{TOAST_MSG:08x}).l\nrts\n")
+            # as HOOKS asks it: call, then branch on the flags (Unicorn's SR is stale when read from outside)
+            asker = asm(work, "asker", f"jsr (0x{sym['mc_cap_admit']:08x}).l\nbeq.s 1f\naddq.l #1,(0x{TICKS:08x}).l\n"
+                                       f"rts\n1: addq.l #2,(0x{TICKS:08x}).l\nrts\n")
+        env["CAP_NEEDS"] = ("absent",)
+        try:
+            inc({c[0] for c in clients}, remix)
+            refused = False
+        except ValueError:
+            refused = True
+    finally:
+        env["CLIENTS"], env["CAP_NEEDS"] = saved
+    check(refused and "mc_cap_admit" in sym, "[cap] a shared limit in a remix without HOOKS' paste guard is refused")
+    u = vh._uc(segs)
+    regs = [getattr(mc, f"UC_M68K_REG_D{i}") for i in range(8)] + [getattr(mc, f"UC_M68K_REG_A{i}") for i in range(7)]
+    wr = lambda a, v: u.mem_write(a, v.to_bytes(4, "big"))                       # noqa: E731
+    rd = lambda a: int.from_bytes(u.mem_read(a, 4), "big")                      # noqa: E731
+    rb = lambda a, n=1: bytes(u.mem_read(a, n))                                 # noqa: E731
+    for stop in STOPS:
+        u.mem_write(stop, b"\x4e\x71")
+    u.mem_write(0x40002320, validator)
+    u.mem_write(NOTIFY, notify)
+    flex = bytes(range(0x40, 0x4C))
+    u.mem_write(FLEX_DEFAULTS, flex)
+    u.mem_map(0x80000000, 0x2000)
+    sig = {c[0]: c[2] for c in clients}
+    row = {c[0]: 5 + i for i, c in enumerate(clients)}
+
+    def part(kinds):
+        for base in (PARTX, SRAM):
+            u.mem_write(base, bytes(0x18B2))
+            for t, k in enumerate(kinds):
+                u.mem_write(base + 0x22 + t, b"\x00" if k == "static" else b"\x01")
+                u.mem_write(base + 0x3C + 30 * t, sig.get(k, bytes(3)))
+                u.mem_write(base + 0x30 + 30 * t, bytes([0x10 + t]) * 6)
+                u.mem_write(base + 0x1E0 + 30 * t, bytes([0x20 + t]) * 6)
+        wr(0x46C82456, BANK)
+        u.mem_write(0x100B14CF, b"\x00")
+        for a in (TOASTS, TOAST_MSG, SIGNS, KEEPS, SRC_CURSOR):
+            wr(a, 0)
+        u.mem_write(sym["mc_pick"], b"\x00")
+
+    def run(entry, stop, r=None, stack=()):
+        for i, x in enumerate(regs):
+            u.reg_write(x, 0x1000 + i)
+        for i, v in (r or {}).items():
+            u.reg_write(regs[i], v)
+        u.reg_write(mc.UC_M68K_REG_SR, 0x2000)
+        sp = STACK - 4 * len(stack)
+        u.mem_write(sp, b"".join(v.to_bytes(4, "big") for v in stack))
+        u.reg_write(mc.UC_M68K_REG_A7, sp)
+        u.emu_start(entry, stop, count=400000)
+        return u.reg_read(mc.UC_M68K_REG_PC), [u.reg_read(x) for x in regs]
+
+    signed = lambda base=PARTX: [rb(base + 0x3C + 30 * t, 3) for t in range(8)]  # noqa: E731
+    kinds = ("static", "flex", "TA", "TB", "TD")
+    bad, cases = [], 0
+    # a pick on T5, from every machine, beside every pair of machines on T1 and T8
+    for a in kinds:
+        for b in kinds:
+            for start in kinds:
+                for pick in ("TA", "TB", "TD", "flex"):
+                    for via in ("list", "src"):
+                        others = [k for k in (a, b) if k in ("TA", "TB")]
+                        if start == pick == "TB" and others == ["TB", "TB"]:
+                            continue                       # past TB's own limit already
+                        part([a, "flex", "flex", "flex", start, "flex", "static", b])
+                        r = row.get(pick, 1)
+                        if via == "list":
+                            pc, x = run(sym["mc_main_commit"], 0x40079822,
+                                        {0: 0, 1: 4, 4: r, 8: PARTX + 0x22 + 4, 9: BANK})
+                            stored, ended = rb(PARTX + 0x22 + 4)[0], pc == 0x40079822
+                        else:
+                            wr(SRC_CURSOR, r)
+                            pc, x = run(sym["mc_src_commit"], 0x4005A61C, {0: 0, 2: 4, 9: BANK})
+                            stored, ended = x[1], pc == 0x4005A61C
+                        full = pick != start and pick in ("TA", "TB") and (
+                            len(others) >= 2 or (pick == "TB" and "TB" in others))
+                        want = bytes(3) if full or pick == "flex" else sig[pick]
+                        got = (ended, stored, signed()[4], signed(SRAM)[4], rd(TOASTS))
+                        cases += 1
+                        if got != (True, FLEX, want, want, int(full)) or \
+                                (full and rb(rd(TOAST_MSG), 14) != b"MACHINE LIMIT\0"):
+                            bad.append((a, b, start, pick, via, got))
+    check(not bad, f"[cap] {cases} picks: a third counted machine from the list or SRC SETUP shows MACHINE LIMIT once "
+                   f"and stores FLEX unsigned in both copies; two, an uncounted client and FLEX are stored"
+                   f"{f' {bad[:4]}' if bad else ''}")
+
+    # the admit routine HOOKS asks at a paste: every register but d0 kept, the signature at an odd address too
+    bad, CLIP, ASK = [], 0x41C00101, 0x41C00200
+    u.mem_write(ASK, asker)
+    for a in kinds:
+        for b in kinds:
+            for k in ("TA", "TB", "TD", "none"):
+                part([a, "flex", "TA", "flex", "flex", "flex", "static", b])
+                u.mem_write(CLIP, sig.get(k, bytes(3)))
+                wr(TICKS, 0)
+                pc, x = run(ASK, DONE, {0: 2, 8: PARTX, 9: CLIP}, (DONE,))
+                full = k in ("TA", "TB") and sum(o in ("TA", "TB") for o in (a, b)) >= 2
+                kept = all(x[i] == {8: PARTX, 9: CLIP}.get(i, 0x1000 + i) for i in range(1, 15))
+                zero = rd(TICKS) == 2
+                if pc != DONE or not kept or bool(x[0]) != full or zero == full:
+                    bad.append((a, b, k, hex(x[0]), kept, zero))
+    check(not bad, f"[cap] mc_cap_admit answers for a paste onto T3 (T3's own machine not counted), keeps every "
+                   f"register but d0 and sets the flags{f' {bad[:4]}' if bad else ''}")
+
+    # a loaded Part: the first two counted tracks in order stay
+    bad = []
+    for i in range(3 ** 5):
+        order = [("TA", "TB", "TD")[i // 3 ** k % 3] for k in range(5)]
+        full = order[:2] + ["static"] + order[2:4] + ["flex", "flex", order[4]]
+        part(full)
+        wr(STACK - 0x400, PARTX)
+        pc, x = run(sym["mc_validate_entry"], DONE, stack=(DONE, PARTX))
+        n = tb = 0
+        for t, k in enumerate(full):
+            keep = sig.get(k, bytes(3))
+            knobs = bytes([0x10 + t]) * 6 + bytes([0x20 + t]) * 6
+            if k in ("TA", "TB"):
+                n += 1
+                if n > 2 or (k == "TB" and tb):
+                    keep, knobs = bytes(3), flex
+                else:
+                    tb += k == "TB"
+            got = rb(PARTX + 0x30 + 30 * t, 6) + rb(PARTX + 0x1E0 + 30 * t, 6)
+            if t == 2:                                  # the test validator clamps a byte of T3
+                got = knobs
+            if pc != DONE or x[0] != 1 or signed()[t] != keep or got != knobs:
+                bad.append((full, t, signed()[t], got.hex()))
+        if any(x[i] != 0x1000 + i for i in (*range(2, 8), *range(10, 15))):
+            bad.append((full, "registers"))
+    check(not bad, f"[cap] mc_validate: {3 ** 5} loaded Parts keep the first two counted tracks, the rest are FLEX "
+                   f"unsigned with FLEX's defaults, TD untouched{f' {bad[:3]}' if bad else ''}")
+
+
 def real_clients():
     """The real clients as linked by the build: every name MACHINES's tables give resolves."""
     import re
@@ -633,6 +787,8 @@ def main():
                     (3, "three clients"), (4, "four clients (grown mc_pb_table)")):
         print(f"machines: MACHINES under Unicorn, {what}")
         unicorn(TEST_CLIENTS[:n])
+    print("machines: a remix's shared limit")
+    shared_limit()
     print("machines: the real clients")
     real_clients()
     print("machines: the installed image")
